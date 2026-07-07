@@ -1,0 +1,884 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>Library of Memories</title>
+<style>
+  :root{
+    --bg-deep: #150e0a;
+    --bg-wall: #1f150f;
+    --wood-dark: #2a1a10;
+    --wood-mid: #40271a;
+    --wood-light: #5a3826;
+    --paper: #f3e7cd;
+    --paper-shadow: #e3d3ac;
+    --ink: #3a2717;
+    --ink-soft: #5c4630;
+    --gold: #c9a15e;
+    --gold-bright: #e6c789;
+    --ember: #d98a3d;
+    --burgundy: #732436;
+    --burgundy-light: #9a3a4d;
+  }
+
+  *{ box-sizing: border-box; }
+
+  html, body{
+    margin:0; padding:0;
+    width:100%; height:100%;
+    overflow-x: hidden;
+    background: radial-gradient(ellipse at 50% 0%, var(--bg-wall) 0%, var(--bg-deep) 70%);
+    font-family: Georgia, 'Iowan Old Style', Palatino, 'Palatino Linotype', serif;
+    color: var(--paper);
+  }
+
+  .ui-font{
+    font-family: -apple-system, 'Segoe UI', Trebuchet MS, sans-serif;
+  }
+
+  ::selection{ background: var(--gold); color: var(--bg-deep); }
+
+  /* ---------- Ambient dust ---------- */
+  #dust-canvas{
+    position: fixed; inset: 0;
+    pointer-events: none;
+    z-index: 5;
+  }
+
+  /* ---------- Progress bar ---------- */
+  .progress-wrap{
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    z-index: 50;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 14px 0;
+    background: linear-gradient(180deg, rgba(21,14,10,0.92), rgba(21,14,10,0));
+    pointer-events: none;
+  }
+  .progress-pill{
+    pointer-events: auto;
+    background: rgba(42,26,16,0.75);
+    border: 1px solid rgba(201,161,94,0.35);
+    border-radius: 999px;
+    padding: 6px 20px;
+    font-size: 12px;
+    letter-spacing: 0.08em;
+    color: var(--gold-bright);
+    backdrop-filter: blur(6px);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .progress-track{
+    width: 90px;
+    height: 4px;
+    background: rgba(201,161,94,0.2);
+    border-radius: 4px;
+    overflow: hidden;
+  }
+  .progress-fill{
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, var(--gold), var(--gold-bright));
+    transition: width 0.6s ease;
+  }
+
+  /* ---------- Scene wrapper ---------- */
+  .scene{
+    position: relative;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    padding: 90px 20px 60px;
+    transition: filter 1.4s ease, opacity 1.4s ease;
+  }
+  .scene.dimmed{ filter: brightness(0.55); }
+  .scene.fadeout{ opacity: 0; }
+
+  .title-block{
+    text-align: center;
+    margin-bottom: 8px;
+    z-index: 3;
+  }
+  .title-block h1{
+    font-size: clamp(28px, 5vw, 46px);
+    letter-spacing: 0.03em;
+    margin: 0 0 10px;
+    color: var(--gold-bright);
+    text-shadow: 0 0 18px rgba(230,199,137,0.35), 0 2px 4px rgba(0,0,0,0.6);
+    font-weight: 400;
+  }
+  .title-block p{
+    font-style: italic;
+    color: var(--paper-shadow);
+    font-size: clamp(14px, 2.2vw, 18px);
+    opacity: 0.85;
+    margin: 0;
+  }
+
+  /* ---------- Bookshelf ---------- */
+  .shelf-container{
+    position: relative;
+    width: min(920px, 94vw);
+    margin-top: 46px;
+    z-index: 3;
+  }
+
+  .shelf-board{
+    position: relative;
+    height: 190px;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    gap: clamp(10px, 2.6vw, 30px);
+    padding: 0 clamp(10px, 4vw, 40px) 22px;
+    background:
+      linear-gradient(180deg, transparent 0%, rgba(0,0,0,0.25) 100%);
+    border-bottom: 14px solid var(--wood-light);
+    border-radius: 4px 4px 10px 10px;
+    box-shadow:
+      0 18px 30px rgba(0,0,0,0.55),
+      inset 0 -6px 10px rgba(0,0,0,0.4);
+    background-image:
+      repeating-linear-gradient(90deg, rgba(0,0,0,0.08) 0 2px, transparent 2px 40px);
+    background-color: var(--wood-mid);
+  }
+  .shelf-board::after{
+    content:"";
+    position: absolute;
+    left: 0; right: 0; bottom: -14px;
+    height: 14px;
+    background: linear-gradient(180deg, var(--wood-light), var(--wood-dark));
+  }
+
+  .book{
+    position: relative;
+    width: clamp(48px, 10vw, 78px);
+    height: clamp(130px, 24vw, 168px);
+    border-radius: 3px 6px 6px 3px;
+    cursor: pointer;
+    transform-origin: bottom center;
+    transition: transform 0.45s cubic-bezier(.2,.8,.3,1), box-shadow 0.45s ease, filter 0.45s ease;
+    box-shadow: 2px 6px 14px rgba(0,0,0,0.5), inset -3px 0 6px rgba(0,0,0,0.35), inset 2px 0 3px rgba(255,255,255,0.06);
+    flex-shrink: 0;
+  }
+  .book .spine-title{
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    writing-mode: vertical-rl;
+    text-orientation: mixed;
+    font-size: clamp(10px, 1.6vw, 13px);
+    letter-spacing: 0.06em;
+    color: var(--gold-bright);
+    text-shadow: 0 1px 2px rgba(0,0,0,0.6);
+    padding: 10px 0;
+    font-weight: 400;
+    opacity: 0.92;
+  }
+  .book::before{
+    content:"";
+    position: absolute;
+    top: 8px; bottom: 8px; left: 6px;
+    width: 2px;
+    background: linear-gradient(180deg, rgba(230,199,137,0.6), rgba(230,199,137,0.1));
+  }
+  .book::after{
+    content:"";
+    position: absolute;
+    left: 0; right: 0; bottom: 0;
+    height: 6px;
+    background: rgba(0,0,0,0.25);
+    border-radius: 0 0 6px 3px;
+  }
+  .book:hover, .book:focus-visible{
+    transform: translateY(-10px) rotate(-3deg);
+    box-shadow: 4px 16px 26px rgba(0,0,0,0.6), 0 0 22px rgba(230,199,137,0.28);
+    outline: none;
+  }
+  .book.reading{ opacity: 0.25; pointer-events: none; }
+
+  .book .ribbon{
+    position: absolute;
+    top: -2px; right: 10px;
+    width: 12px;
+    height: 30px;
+    background: linear-gradient(180deg, var(--burgundy-light), var(--burgundy));
+    clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 78%, 0 100%);
+    box-shadow: 0 2px 4px rgba(0,0,0,0.4);
+    opacity: 0;
+    transform: translateY(-6px);
+    transition: opacity 0.5s ease, transform 0.5s ease;
+  }
+  .book.read .ribbon{ opacity: 1; transform: translateY(0); }
+
+  /* per-book spine colors */
+  .book[data-idx="0"]{ background: linear-gradient(135deg, #5a3826, #3d2416); }
+  .book[data-idx="1"]{ background: linear-gradient(135deg, #4a3020, #2f1c10); }
+  .book[data-idx="2"]{ background: linear-gradient(135deg, #6b3a3a, #421e1e); }
+  .book[data-idx="3"]{ background: linear-gradient(135deg, #2f4a4a, #1c2f2f); }
+  .book[data-idx="4"]{ background: linear-gradient(135deg, #4a3a5a, #2a2038); }
+  .book[data-idx="5"]{ background: linear-gradient(135deg, #5a4626, #3a2c14); }
+
+  .shelf-plaque{
+    text-align: center;
+    margin-top: 18px;
+    font-size: 12px;
+    letter-spacing: 0.12em;
+    color: var(--gold);
+    opacity: 0.6;
+    text-transform: uppercase;
+  }
+
+  /* ---------- Reader overlay ---------- */
+  .reader-overlay{
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: radial-gradient(ellipse at 50% 50%, rgba(40,25,15,0.55), rgba(10,6,4,0.94));
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.5s ease;
+  }
+  .reader-overlay.active{ opacity: 1; pointer-events: auto; }
+
+  .book-stage{
+    perspective: 2200px;
+    width: min(880px, 92vw);
+    height: min(600px, 82vh);
+  }
+
+  .book-3d{
+    position: relative;
+    width: 100%;
+    height: 100%;
+    transform-style: preserve-3d;
+    transform: scale(0.15) translateY(40px);
+    opacity: 0;
+    transition: transform 0.75s cubic-bezier(.2,.85,.25,1), opacity 0.6s ease;
+  }
+  .reader-overlay.active .book-3d{
+    transform: scale(1) translateY(0);
+    opacity: 1;
+  }
+
+  .cover{
+    position: absolute;
+    inset: 0;
+    border-radius: 4px 10px 10px 4px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    gap: 14px;
+    backface-visibility: hidden;
+    transform-origin: left center;
+    transition: transform 1s cubic-bezier(.4,.1,.2,1);
+    box-shadow: 0 30px 60px rgba(0,0,0,0.6);
+    z-index: 20;
+  }
+  .cover .cover-emoji{ font-size: 40px; }
+  .cover h2{
+    color: var(--gold-bright);
+    font-size: clamp(20px, 3vw, 30px);
+    text-align: center;
+    padding: 0 30px;
+    text-shadow: 0 2px 6px rgba(0,0,0,0.5);
+    font-weight: 400;
+    letter-spacing: 0.02em;
+  }
+  .cover .cover-sub{
+    color: var(--gold);
+    opacity: 0.7;
+    font-size: 13px;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+  }
+  .cover[data-idx="0"]{ background: linear-gradient(150deg, #6b4530, #3d2416); }
+  .cover[data-idx="1"]{ background: linear-gradient(150deg, #5a3d28, #2f1c10); }
+  .cover[data-idx="2"]{ background: linear-gradient(150deg, #7a4848, #421e1e); }
+  .cover[data-idx="3"]{ background: linear-gradient(150deg, #3d5a5a, #1c2f2f); }
+  .cover[data-idx="4"]{ background: linear-gradient(150deg, #5a4870, #2a2038); }
+  .cover[data-idx="5"]{ background: linear-gradient(150deg, #6b5630, #3a2c14); }
+
+  .book-3d.open .cover{ transform: rotateY(-155deg); }
+
+  .pages-block{
+    position: absolute;
+    inset: 10px;
+    background: var(--paper);
+    border-radius: 3px 8px 8px 3px;
+    box-shadow: inset 0 0 40px rgba(120,90,50,0.18), 0 20px 50px rgba(0,0,0,0.5);
+    display: flex;
+    flex-direction: column;
+    z-index: 10;
+    overflow: hidden;
+  }
+  .pages-block::before{
+    content:"";
+    position: absolute;
+    left: 0; top: 0; bottom: 0;
+    width: 18px;
+    background: linear-gradient(90deg, rgba(0,0,0,0.15), transparent);
+  }
+
+  .page-header{
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 18px clamp(20px, 4vw, 46px) 8px;
+    flex-shrink: 0;
+  }
+  .page-header .book-name{
+    font-size: 13px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--ink-soft);
+    opacity: 0.7;
+  }
+  .page-header .page-num{
+    font-size: 12px;
+    color: var(--ink-soft);
+    opacity: 0.6;
+  }
+
+  .page-content{
+    flex: 1;
+    overflow-y: auto;
+    padding: 6px clamp(24px, 6vw, 64px) 20px;
+    color: var(--ink);
+    font-size: clamp(15px, 1.9vw, 18px);
+    line-height: 1.85;
+  }
+  .page-content p{
+    margin: 0 0 1.1em;
+    opacity: 0;
+    transform: translateY(6px);
+    animation: paraIn 0.6s ease forwards;
+  }
+  @keyframes paraIn{ to{ opacity:1; transform: translateY(0);} }
+  .page-content p:first-of-type::first-letter{
+    font-size: 2.6em;
+    float: left;
+    line-height: 0.8;
+    padding: 6px 8px 0 0;
+    color: var(--burgundy);
+    font-weight: 700;
+  }
+
+  .page-flip-layer{
+    position: absolute;
+    inset: 10px;
+    pointer-events: none;
+  }
+
+  .reader-controls{
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px clamp(16px, 4vw, 40px) 20px;
+    flex-shrink: 0;
+    gap: 10px;
+  }
+  .ctrl-btn{
+    font-family: inherit;
+    background: rgba(58,39,23,0.08);
+    border: 1px solid rgba(58,39,23,0.25);
+    color: var(--ink);
+    padding: 9px 16px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 13px;
+    letter-spacing: 0.03em;
+    transition: background 0.2s ease, transform 0.2s ease;
+  }
+  .ctrl-btn:hover:not(:disabled){ background: rgba(58,39,23,0.16); transform: translateY(-1px); }
+  .ctrl-btn:disabled{ opacity: 0.3; cursor: default; }
+  .ctrl-btn.primary{
+    background: var(--burgundy);
+    border-color: var(--burgundy);
+    color: var(--paper);
+  }
+  .ctrl-btn.primary:hover{ background: var(--burgundy-light); }
+
+  .close-shelf-btn{
+    position: absolute;
+    top: -46px;
+    right: 0;
+    background: none;
+    border: 1px solid rgba(230,199,137,0.4);
+    color: var(--gold-bright);
+    font-family: inherit;
+    font-size: 13px;
+    padding: 8px 16px;
+    border-radius: 20px;
+    cursor: pointer;
+    letter-spacing: 0.04em;
+    transition: background 0.2s ease;
+  }
+  .close-shelf-btn:hover{ background: rgba(230,199,137,0.12); }
+
+  /* ---------- Final note ---------- */
+  .final-note{
+    position: fixed;
+    inset: 0;
+    z-index: 200;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(8,5,3,0);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 2s ease, background 2s ease;
+  }
+  .final-note.show{
+    opacity: 1;
+    pointer-events: auto;
+    background: rgba(8,5,3,0.88);
+  }
+  .final-note .card{
+    background: var(--paper);
+    color: var(--ink);
+    padding: 48px 54px;
+    border-radius: 6px;
+    max-width: 480px;
+    text-align: center;
+    box-shadow: 0 30px 80px rgba(0,0,0,0.6);
+    transform: translateY(20px) scale(0.96);
+    opacity: 0;
+    transition: transform 1.2s cubic-bezier(.2,.8,.3,1) 0.4s, opacity 1.2s ease 0.4s;
+    font-style: italic;
+  }
+  .final-note.show .card{ transform: translateY(0) scale(1); opacity: 1; }
+  .final-note .card p{
+    font-size: clamp(17px, 2.4vw, 21px);
+    line-height: 1.6;
+    margin: 0 0 20px;
+  }
+  .final-note .card .sig{
+    font-family: Georgia, serif;
+    font-size: 20px;
+    color: var(--burgundy);
+    letter-spacing: 0.05em;
+  }
+
+  @media (prefers-reduced-motion: reduce){
+    *{ animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+  }
+
+  @media (max-width: 560px){
+    .shelf-board{ height: 160px; }
+    .reader-controls{ flex-wrap: wrap; }
+  }
+</style>
+</head>
+<body>
+
+<div class="progress-wrap">
+  <div class="progress-pill ui-font">
+    <span id="progress-label">0/6 Books Read</span>
+    <div class="progress-track"><div class="progress-fill" id="progress-fill"></div></div>
+  </div>
+</div>
+
+<canvas id="dust-canvas"></canvas>
+
+<div class="scene" id="scene">
+  <div class="title-block">
+    <h1>📚 Library of Memories</h1>
+    <p>"Har kitab mein hamari dosti ka ek hissa chhupa hai."</p>
+  </div>
+
+  <div class="shelf-container">
+    <div class="shelf-board" id="shelf-board"></div>
+    <div class="shelf-plaque">— tap a book to open it —</div>
+  </div>
+</div>
+
+<div class="reader-overlay" id="reader-overlay">
+  <button class="close-shelf-btn ui-font" id="close-btn">📚 Return to Shelf</button>
+  <div class="book-stage">
+    <div class="book-3d" id="book-3d">
+      <div class="cover" id="cover">
+        <div class="cover-emoji" id="cover-emoji">📖</div>
+        <h2 id="cover-title">Title</h2>
+        <div class="cover-sub">Library of Memories</div>
+      </div>
+      <div class="pages-block">
+        <div class="page-header ui-font">
+          <span class="book-name" id="header-name">Book</span>
+          <span class="page-num" id="header-page">Page 1</span>
+        </div>
+        <div class="page-content" id="page-content"></div>
+        <div class="reader-controls ui-font">
+          <button class="ctrl-btn" id="prev-btn">⬅ Previous Page</button>
+          <button class="ctrl-btn primary" id="next-btn">Next Page ➡</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="final-note" id="final-note">
+  <div class="card">
+    <p>"The End… or maybe just the beginning of many more memories. ✨"</p>
+    <div class="sig">— Abdul</div>
+  </div>
+</div>
+
+<script>
+(function(){
+
+  const books = [
+    {
+      title: "The Beginning ✨",
+      short: "The Beginning",
+      emoji: "📖",
+      pages: [
+        [
+          "Adhora note ab complete hojai ga bndri 😭. Os din jhankiyan marti rhi 🙄. Hn to mai na socha, shuru kese kro… hmmm 🤔… shuru se krte hain 😁.",
+          "Hn to uni mai mujy sbsy zyada milny wali advice yhi thi ke koi pakki dosti ni hoti. Aur agar kisi lrki sy ho to door rhna. Sach btaon to mujy kabhi dosti shosti krny mai interest b nhi tha. Lrkio sy time waste 😭… wrna mai bara famous 😎😂."
+        ],
+        [
+          "Lekin Shampy, first semester jis din sy hmara group bana, aapse hi zyada baat hui. Apny us waqt madad ki jab mera koi itna acha dost bhi nhi tha. Apny tab habry di 😭😭.",
+          "Os din ky baad bhi ap janti thi ke na mny mids diye, na class leta, na prhta… bs welliyan marta 😭. Phir bhi apny saare notes provide kiye, mere sath prha aur sach pocho to mny university first semester finals mai chhor deni thi. But all because of your support mujy laga ke mai prh lunga… aur I cleared it. ✨"
+        ]
+      ]
+    },
+    {
+      title: "Second Semester 📚",
+      short: "Second Semester",
+      emoji: "📖",
+      pages: [
+        [
+          "Then second semester start mai shyd hmari itni baat hui nhi… bndri msg hi ni krti thi 🙄.",
+          "Lekin group bnany sy pehly Mahad bhai ko bol diya ke agar mana kr dia to ap bn jana 🙄🙄.",
+          "Jo bhi ho, akhir mai hmara group bn hi gaya 😁."
+        ],
+        [
+          "Phir prhty bhi sath the. Teacher bn gai 😂. Assignments sy le kr quizzes tk har cheez mai madad ki… wo bhi bina boly 😭✨.",
+          "Planning bhi group mai… 3 bahadur sy kese nibatna 😂😂.",
+          "Front page bhi bana kr diya 😭."
+        ]
+      ]
+    },
+    {
+      title: "Bestie? 🥺",
+      short: "Bestie?",
+      emoji: "📖",
+      pages: [
+        [
+          "Phir wo ek bura phase bhi aya jahan mny apki dost sy badtameezi ki gussy mai.",
+          "Us din mujy laga ke mujy apsy baat nhi krni chahiye… apko acha nhi lage ga.",
+          "Lekin tab bhi apny sb solve kiya 😭."
+        ],
+        [
+          "Aur phir Shampyyy…",
+          "Mny life mai first time kisi sy khud pocha…",
+          "\u201CBest Friend bno gi?\u201D",
+          "Aur first time rejection bhi hui 😭."
+        ],
+        [
+          "Lekin esa nhi ke bina soche ya koi aur nhi thi to poch liya. Mai in sb kamo sy 600 km door rehta 😎.",
+          "Phir bahir jany ka btaya. Mera dream tha… but UOG mai sb itny achy thy ke mind hi badal gaya.",
+          "Aur us raat mny dubara pocha…",
+          "Aur ese ek bndri meri Bestie bn gai. 😭✨"
+        ]
+      ]
+    },
+    {
+      title: "Bestiee 💙",
+      short: "Bestiee",
+      emoji: "📖",
+      pages: [
+        [
+          "And then meetings… 😭",
+          "Mera favourite part.",
+          "Kisi lrki ky sath mai 5 minute bhi khra ni reh skta…",
+          "Lekin apky sath jitna bhi time guzary… km lgta 😭.",
+          "Group member sy pairs…",
+          "Study pairs…",
+          "Aur phir Best Friends 😭."
+        ],
+        [
+          "You're the bestest person… sbsy achi… sbsy pyari… tidi bhi… lekin phir bhi cute 😭😂.",
+          "Teacher bhi itni itni zyada like 😭.",
+          "Shuru mai mujy lgta tha ke ap tang ho jati hogi ky mai buht bolta hon…",
+          "Lekin ap buht different nikli."
+        ],
+        [
+          "Har baat ko smjhny wali…",
+          "Without any judgement ✨.",
+          "I think ab tk koi bestie ya dost na bnany ka phal mila…",
+          "I found a special friend like you. 😁"
+        ]
+      ]
+    },
+    {
+      title: "Promise 🌍",
+      short: "Promise",
+      emoji: "📖",
+      pages: [
+        [
+          "Shampy, sach bolo to mujy kabhi bhi nhi laga tha ke koi lrki meri Best Friend banegi.",
+          "Lekin after meeting you…",
+          "Mjy laga ke apko dost hona hi hona chahiye… wo bhi bestest wala 😭✨.",
+          "First time in life mny kisi lrki pr trust kiya…",
+          "And maybe the last time also…",
+          "I trust you sbsy zyada.",
+          "Aur mujy pta hai ap hmesha meri Bestie bani rho gi… hainaa? 😁",
+          "Friendship kabhi nhi torni."
+        ],
+        [
+          "Ab mai Sweden ja raha hon…",
+          "Shayad hmari itni baat na ho…",
+          "Time match na ho…",
+          "Lekin thori thori baat to kren gy na? 😭",
+          "Aur sb kuch btana…",
+          "Aur kis kis ny crush bnaya wo bhi btana 😂😂.",
+          "Aur lrna…",
+          "Aur tang krna…",
+          "Wo bhi kabhi khatam nhi hona 😭."
+        ],
+        [
+          "Best Friends agr zyada baat na bhi kren…",
+          "Phir bhi Best Friends hi hoty hain.",
+          "I never wanna lose a friend like you. 🥲",
+          "Kabhi bhi help chahiye ho…",
+          "Prhai mai ya kisi bhi cheez mai…",
+          "I will always be there for you. ❤️"
+        ]
+      ]
+    },
+    {
+      title: "The Last Page ✨",
+      short: "The Last Page",
+      emoji: "📖",
+      pages: [
+        [
+          "Pr bhootni…",
+          "Kabhi kahin gai na…",
+          "To choti ho jao gi 😒😂.",
+          "Aur koi Bestu nhi bnana…",
+          "Bna to bhaga donga 🙄.",
+          "Aur last…",
+          "Shampyyy…",
+          "Ap jesi ho na…",
+          "Wesa koi nhi.",
+          "Bestesttttt Bestie mili mujy… Flex 😎😭."
+        ],
+        [
+          "Yahan mera note khatam hota…",
+          "Hmesha ese hi rehna…",
+          "Bhootni…",
+          "Bndri…",
+          "Pgl…",
+          "Bestiee… ✨",
+          "I never wanna lose a dost like you, no matter what. ❤️"
+        ],
+        [
+          "Aur Data Scientist bnna…",
+          "Maze sy UOG mai agy business bhi krna 😂😂.",
+          "So at last…",
+          "In these two semesters at UOG, the best thing that happened to me was meeting and finding a friend like you. ✨😁",
+          "Abi bhi bolna to itna kuch hai… lekin wo to sath sath btata rahunga. 😭"
+        ]
+      ]
+    }
+  ];
+
+  const readState = JSON.parse(localStorage.getItem('lom_read') || 'null') || new Array(books.length).fill(false);
+
+  const shelfBoard = document.getElementById('shelf-board');
+  const readerOverlay = document.getElementById('reader-overlay');
+  const book3d = document.getElementById('book-3d');
+  const cover = document.getElementById('cover');
+  const coverTitle = document.getElementById('cover-title');
+  const coverEmoji = document.getElementById('cover-emoji');
+  const headerName = document.getElementById('header-name');
+  const headerPage = document.getElementById('header-page');
+  const pageContent = document.getElementById('page-content');
+  const prevBtn = document.getElementById('prev-btn');
+  const nextBtn = document.getElementById('next-btn');
+  const closeBtn = document.getElementById('close-btn');
+  const progressFill = document.getElementById('progress-fill');
+  const progressLabel = document.getElementById('progress-label');
+  const scene = document.getElementById('scene');
+  const finalNote = document.getElementById('final-note');
+
+  let currentIdx = -1;
+  let currentPage = 0;
+  let finaleShown = false;
+
+  function updateProgress(){
+    const count = readState.filter(Boolean).length;
+    progressLabel.textContent = count + "/6 Books Read";
+    progressFill.style.width = (count / books.length * 100) + "%";
+  }
+
+  function buildShelf(){
+    shelfBoard.innerHTML = "";
+    books.forEach((b, i) => {
+      const el = document.createElement('div');
+      el.className = 'book' + (readState[i] ? ' read' : '');
+      el.dataset.idx = i;
+      el.tabIndex = 0;
+      el.setAttribute('role','button');
+      el.setAttribute('aria-label', 'Open book: ' + b.short);
+      el.innerHTML = '<span class="spine-title">' + b.emoji + ' ' + b.short + '</span><div class="ribbon"></div>';
+      el.addEventListener('click', () => openBook(i));
+      el.addEventListener('keydown', (e) => { if(e.key === 'Enter' || e.key === ' ') openBook(i); });
+      shelfBoard.appendChild(el);
+    });
+  }
+
+  function renderPage(){
+    const b = books[currentIdx];
+    const total = b.pages.length;
+    headerName.textContent = b.short;
+    headerPage.textContent = 'Page ' + (currentPage + 1) + ' / ' + total;
+    pageContent.innerHTML = "";
+    b.pages[currentPage].forEach((para, i) => {
+      const p = document.createElement('p');
+      p.textContent = para;
+      p.style.animationDelay = (i * 0.12) + 's';
+      pageContent.appendChild(p);
+    });
+    prevBtn.disabled = currentPage === 0;
+    const isLastPage = currentPage === total - 1;
+    nextBtn.textContent = isLastPage ? '📚 Finish Book' : 'Next Page ➡';
+  }
+
+  function openBook(idx){
+    currentIdx = idx;
+    currentPage = 0;
+    const b = books[idx];
+    coverTitle.textContent = b.emoji + ' ' + b.title;
+    coverEmoji.textContent = b.emoji;
+    cover.dataset.idx = idx;
+    book3d.classList.remove('open');
+    readerOverlay.classList.add('active');
+    renderPage();
+    setTimeout(() => { book3d.classList.add('open'); }, 550);
+  }
+
+  function closeBook(markRead){
+    if(markRead && currentIdx >= 0 && !readState[currentIdx]){
+      readState[currentIdx] = true;
+      localStorage.setItem('lom_read', JSON.stringify(readState));
+      updateProgress();
+      buildShelf();
+    }
+    readerOverlay.classList.remove('active');
+    book3d.classList.remove('open');
+
+    const finishedAll = readState.every(Boolean);
+    const wasLastBook = currentIdx === books.length - 1;
+
+    setTimeout(() => {
+      if(markRead && finishedAll && wasLastBook && !finaleShown){
+        finaleShown = true;
+        playFinale();
+      }
+    }, 550);
+
+    currentIdx = -1;
+  }
+
+  function playFinale(){
+    scene.classList.add('dimmed');
+    setTimeout(() => {
+      finalNote.classList.add('show');
+    }, 700);
+    setTimeout(() => {
+      scene.classList.add('fadeout');
+    }, 5200);
+  }
+
+  nextBtn.addEventListener('click', () => {
+    const b = books[currentIdx];
+    if(currentPage < b.pages.length - 1){
+      currentPage++;
+      renderPage();
+    } else {
+      closeBook(true);
+    }
+  });
+
+  prevBtn.addEventListener('click', () => {
+    if(currentPage > 0){
+      currentPage--;
+      renderPage();
+    }
+  });
+
+  closeBtn.addEventListener('click', () => closeBook(false));
+
+  readerOverlay.addEventListener('click', (e) => {
+    if(e.target === readerOverlay) closeBook(false);
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if(!readerOverlay.classList.contains('active')) return;
+    if(e.key === 'Escape') closeBook(false);
+    if(e.key === 'ArrowRight') nextBtn.click();
+    if(e.key === 'ArrowLeft') prevBtn.click();
+  });
+
+  buildShelf();
+  updateProgress();
+
+  /* ---------- Dust particles ---------- */
+  const canvas = document.getElementById('dust-canvas');
+  const ctx = canvas.getContext('2d');
+  let w, h, particles;
+
+  function resize(){
+    w = canvas.width = window.innerWidth;
+    h = canvas.height = window.innerHeight;
+  }
+  function initParticles(){
+    const count = Math.min(50, Math.floor(w / 30));
+    particles = new Array(count).fill(0).map(() => ({
+      x: Math.random() * w,
+      y: Math.random() * h,
+      r: Math.random() * 1.6 + 0.4,
+      speedY: Math.random() * 0.15 + 0.03,
+      speedX: (Math.random() - 0.5) * 0.15,
+      alpha: Math.random() * 0.35 + 0.05
+    }));
+  }
+  function animate(){
+    ctx.clearRect(0, 0, w, h);
+    ctx.fillStyle = '#e6c789';
+    particles.forEach(p => {
+      p.y -= p.speedY;
+      p.x += p.speedX;
+      if(p.y < -5){ p.y = h + 5; p.x = Math.random() * w; }
+      ctx.globalAlpha = p.alpha;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx.fill();
+    });
+    ctx.globalAlpha = 1;
+    requestAnimationFrame(animate);
+  }
+  window.addEventListener('resize', () => { resize(); initParticles(); });
+  resize();
+  initParticles();
+  animate();
+
+})();
+</script>
+</body>
+</html>
